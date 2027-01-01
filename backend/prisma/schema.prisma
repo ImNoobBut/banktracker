@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -164,7 +164,7 @@ model Session {
   csrfToken  String
   expiresAt  DateTime
   ipAddress  String?
-  userAgent  String?
+  userAgent  String?  @db.VarChar(300)
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -190,7 +190,7 @@ model LoginActivity {
   username   String
   success    Boolean
   ipAddress  String?
-  userAgent  String?
+  userAgent  String?  @db.VarChar(300)
   reason     String?
   createdAt  DateTime @default(now())
   user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -205,7 +205,7 @@ model JointAccount {
   currency                String   @default("PHP")
   openingDate             DateTime @db.Date
   openingBalance          Decimal  @default(0) @db.Decimal(15, 2)
-  accountNumberEncrypted  String?
+  accountNumberEncrypted  String?  @db.Text
   accountNumberLast4      String?
   monthlyDeadlineDay      Int      @default(16)
   createdAt               DateTime @default(now())
@@ -249,9 +249,9 @@ model Deposit {
   amount                Decimal       @db.Decimal(15, 2)
   method                DepositMethod
   transactionReference  String?
-  remarks               String?
+  remarks               String?       @db.Text
   status                DepositStatus @default(PENDING_VERIFICATION)
-  reviewNotes           String?
+  reviewNotes           String?       @db.Text
   verifiedAt            DateTime?
   reversedAt            DateTime?
   reversalOfId          String?
@@ -284,15 +284,15 @@ model Withdrawal {
   requestedWithdrawalDate  DateTime?        @db.Date
   completedDate            DateTime?        @db.Date
   amount                   Decimal          @db.Decimal(15, 2)
-  purpose                  String
+  purpose                  String           @db.VarChar(200)
   category                 GoalCategory
-  description              String?
+  description              String?          @db.Text
   status                   WithdrawalStatus @default(PENDING)
   emergencyCategory        String?
-  emergencyReason          String?
+  emergencyReason          String?          @db.Text
   otherPartyNotifiedAt     DateTime?
   notifiedWithin24Hours    Boolean?
-  followUpReview           String?
+  followUpReview           String?          @db.Text
   followUpReviewedAt       DateTime?
   createdAt                DateTime         @default(now())
   updatedAt                DateTime         @updatedAt
@@ -314,7 +314,7 @@ model WithdrawalApproval {
   withdrawalId  String
   decidedById   String
   approved      Boolean
-  notes         String?
+  notes         String?  @db.Text
   decidedAt     DateTime @default(now())
   withdrawal    Withdrawal @relation(fields: [withdrawalId], references: [id], onDelete: Cascade)
   decidedBy     User       @relation(fields: [decidedById], references: [id])
@@ -330,7 +330,7 @@ model AccountLedgerEntry {
   amount          Decimal         @db.Decimal(15, 2)
   signedAmount    Decimal         @db.Decimal(15, 2)
   occurredOn      DateTime        @db.Date
-  description     String
+  description     String          @db.Text
   depositId       String?
   withdrawalId    String?
   adjustmentId    String?
@@ -353,7 +353,7 @@ model AccountAdjustment {
   type            AdjustmentType
   amount          Decimal        @db.Decimal(15, 2)
   occurredOn      DateTime       @db.Date
-  description     String
+  description     String         @db.Text
   createdById     String
   createdAt       DateTime       @default(now())
   jointAccount    JointAccount   @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
@@ -391,7 +391,7 @@ model SavingsGoal {
   jointAccountId  String
   createdById     String
   name            String
-  description     String?
+  description     String?      @db.Text
   category        GoalCategory
   targetAmount    Decimal      @db.Decimal(15, 2)
   targetDate      DateTime?    @db.Date
@@ -412,7 +412,7 @@ model GoalAllocation {
   goalId          String
   createdById     String
   amount          Decimal  @db.Decimal(15, 2)
-  notes           String?
+  notes           String?  @db.Text
   allocatedOn     DateTime @db.Date
   createdAt       DateTime @default(now())
 
@@ -433,7 +433,7 @@ model BankReconciliation {
   estimatedBalance         Decimal               @db.Decimal(15, 2)
   difference               Decimal               @db.Decimal(15, 2)
   status                   ReconciliationStatus  @default(PENDING_REVIEW)
-  notes                    String?
+  notes                    String?               @db.Text
   createdAt                DateTime              @default(now())
   updatedAt                DateTime              @updatedAt
 
@@ -450,7 +450,7 @@ model QuarterlyReview {
   jointAccountId  String
   year            Int
   quarter         Int
-  notes           String
+  notes           String   @db.Text
   createdById     String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -466,7 +466,7 @@ model Notification {
   userId     String
   type       NotificationType
   title      String
-  body       String
+  body       String           @db.Text
   linkPath   String?
   readAt     DateTime?
   createdAt  DateTime         @default(now())
@@ -511,7 +511,7 @@ model ApprovalRequest {
   requestedById   String
   decidedById     String?
   payload         Json
-  notes           String?
+  notes           String?                @db.Text
   createdAt       DateTime               @default(now())
   decidedAt       DateTime?
   requestedBy     User                   @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])

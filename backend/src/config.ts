@@ -30,7 +30,7 @@ export const config = {
   host: '0.0.0.0',
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   timezone: process.env.APP_TIMEZONE || 'Asia/Manila',
-  databaseUrl: required('DATABASE_URL', 'postgresql://postgres:admin@127.0.0.1:5433/zyicy_savings'),
+  databaseUrl: required('DATABASE_URL', 'mysql://root:root@127.0.0.1:3306/zyicy_savings'),
   sessionSecret: required('SESSION_SECRET', 'dev-session-secret-change-in-production-32b'),
   csrfSecret: required('CSRF_SECRET', 'dev-csrf-secret-change-in-production-32bytes'),
   accountEncryptionKey: process.env.ACCOUNT_ENCRYPTION_KEY || 'dev-account-encryption-key-32ch',

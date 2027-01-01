@@ -8,7 +8,7 @@ From the project root:
 npm run backup
 ```
 
-This requires `pg_dump` on the machine PATH. The command writes:
+This requires `mysqldump` on the machine PATH. The command writes:
 
 - `backups/zyicy-<timestamp>.sql`
 - `backups/uploads-<timestamp>/`
@@ -21,7 +21,7 @@ Keep backups off the public web root. Receipt files are private financial docume
 2. Restore the database:
 
 ```bash
-psql "$DATABASE_URL" -f backups/zyicy-<timestamp>.sql
+mysql -h HOST -P 3306 -u USER -p DATABASE_NAME < backups/zyicy-<timestamp>.sql
 ```
 
 3. Replace the `uploads/` folder with the matching uploads backup.

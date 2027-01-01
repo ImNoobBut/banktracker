@@ -5,13 +5,30 @@ import { config, ensureStorageDirs } from '../config.js';
 
 ensureStorageDirs();
 
+function parseMysqlUrl(databaseUrl: string) {
+  const parsed = new URL(databaseUrl);
+  return {
+    host: parsed.hostname,
+    port: parsed.port || '3306',
+    user: decodeURIComponent(parsed.username),
+    password: decodeURIComponent(parsed.password),
+    database: parsed.pathname.replace(/^\//, ''),
+  };
+}
+
 const stamp = new Date().toISOString().replaceAll(':', '-');
 const outfile = path.join(config.backupDir, `zyicy-${stamp}.sql`);
+const db = parseMysqlUrl(config.databaseUrl);
 
-const child = spawn('pg_dump', [config.databaseUrl, '-f', outfile], {
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-});
+const child = spawn(
+  'mysqldump',
+  ['-h', db.host, '-P', db.port, '-u', db.user, `--result-file=${outfile}`, db.database],
+  {
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+    env: { ...process.env, MYSQL_PWD: db.password },
+  },
+);
 
 child.on('exit', (code) => {
   if (code === 0) {
@@ -20,7 +37,7 @@ child.on('exit', (code) => {
     fs.cpSync(config.uploadDir, uploadsCopy, { recursive: true });
     console.log(`Upload copy written to ${uploadsCopy}`);
   } else {
-    console.error('pg_dump failed. Confirm PostgreSQL client tools are installed and DATABASE_URL is reachable.');
+    console.error('mysqldump failed. Confirm MySQL client tools are installed and DATABASE_URL is reachable.');
     process.exit(code ?? 1);
   }
 });

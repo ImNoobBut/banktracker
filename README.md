@@ -7,13 +7,13 @@ This application does **not** connect to MariBank. Deposits, withdrawals, intere
 ## Requirements
 
 - Node.js 20 or newer
-- PostgreSQL 14 or newer
+- MySQL 8 or newer
 - npm
 
 ## Local installation
 
 1. Copy `.env.example` to `.env` and set `DATABASE_URL`, secrets, and the two initial passwords.
-2. Create a PostgreSQL database.
+2. Create a MySQL database.
 3. Install dependencies:
 
 ```bash
@@ -67,12 +67,12 @@ Tests use `backend/.env.test` and the `zyicy_savings_test` database.
 npm run backup
 ```
 
-This writes a `pg_dump` file and a copy of uploaded receipts into `backups/`.
+This writes a `mysqldump` file and a copy of uploaded receipts into `backups/`.
 
 Restore example:
 
 ```bash
-psql "$DATABASE_URL" -f backups/zyicy-TIMESTAMP.sql
+mysql -h HOST -P 3306 -u USER -p DATABASE_NAME < backups/zyicy-TIMESTAMP.sql
 ```
 
 Then restore the matching uploads folder copy.

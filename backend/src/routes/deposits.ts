@@ -80,9 +80,9 @@ router.get('/', async (req, res, next) => {
     }
     if (query.q) {
       where.OR = [
-        { publicId: { contains: query.q, mode: 'insensitive' } },
-        { transactionReference: { contains: query.q, mode: 'insensitive' } },
-        { remarks: { contains: query.q, mode: 'insensitive' } },
+        { publicId: { contains: query.q } },
+        { transactionReference: { contains: query.q } },
+        { remarks: { contains: query.q } },
       ];
     }
 

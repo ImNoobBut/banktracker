@@ -6,7 +6,7 @@ This application is packaged for **NexCloud.in Node.js / Pterodactyl** hosting:
 - File manager or SFTP upload
 - Startup Main File
 - Environment variables
-- Panel database, if PostgreSQL is available
+- Panel MySQL database
 
 Do not assume root access, Docker control, Nginx, or HTTPS on the raw allocation port.
 
@@ -19,7 +19,7 @@ Confirm these in the NexCloud panel before go-live:
 | Node.js 20+ | Required | Prefer Node.js 22 or 24 |
 | Persistent process | Required | Pterodactyl keeps the process running |
 | npm install | Required | The egg runs `npm install` when `package.json` is present |
-| PostgreSQL | Required | Prisma will not run on MySQL or MongoDB |
+| MySQL | Required | The panel database on port 3306 is MySQL |
 | Environment variables | Required | Set them in the panel or upload `.env` privately |
 | File storage | Required | `uploads/` and `backups/` must be writable |
 | SSL / custom domain | Strongly recommended | Raw `IP:port` allocations are often HTTP only |
@@ -31,18 +31,22 @@ Recommended plan: at least **2 GB RAM and 4 GB disk**. A 512 MB / 1 GB instance 
 
 1. Open the server **Databases** tab.
 2. Create a database.
-3. Confirm the engine is PostgreSQL.
-4. Copy host, port, name, username, and password into `DATABASE_URL`.
-
-If the panel only offers MySQL or MongoDB, stop. This application requires PostgreSQL.
+3. Confirm the engine is MySQL. Port `3306` and a `jdbc:mysql://` connection string mean MySQL.
+4. Copy host, port, database name, username, and password into `DATABASE_URL`.
 
 Example:
 
 ```text
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DBNAME
+DATABASE_URL=mysql://USER:URL_ENCODED_PASSWORD@n2.nexcloud.in:3306/DATABASE_NAME
 ```
 
 Use the host and port from the panel. Do not assume `localhost`.
+
+If the password contains special characters, URL-encode them. For example, `@` becomes `%40`.
+
+On many Pterodactyl panels the database name matches the username. Confirm the actual database name in the panel before deploying.
+
+Rotate the database password if it has been shared in a screenshot, chat, or ticket.
 
 ## Upload steps
 
@@ -98,6 +102,8 @@ npm run setup
 
 If the console cannot run npm scripts, run those commands locally against the production `DATABASE_URL` before first login, then remove the setup passwords from any shared notes.
 
+The NexCloud MySQL host must allow connections from the Node server. The panel currently shows connections from `%`, which allows remote connections.
+
 ## HTTPS
 
 Session cookies are marked `Secure` only when `APP_URL` starts with `https://` or `COOKIE_SECURE=true`.
@@ -110,7 +116,7 @@ Nginx is optional and only available if your plan or a VPS provides it. This pac
 
 ## Alternative if Node cannot stay running
 
-If the host cannot keep a Node process alive, do not deploy this stack there. Use a VPS or another host that supports a persistent Node.js process and PostgreSQL.
+If the host cannot keep a Node process alive, do not deploy this stack there. Use a VPS or another host that supports a persistent Node.js process and MySQL.
 
 ## After deploy
 
