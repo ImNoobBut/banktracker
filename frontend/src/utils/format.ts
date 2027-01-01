@@ -11,3 +11,15 @@ export function shortDate(value: string | Date | null | undefined) {
 export function labelize(value: string) {
   return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
 }
+
+export function manilaNow() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date());
+  return {
+    year: Number(parts.find((part) => part.type === 'year')?.value || new Date().getFullYear()),
+    month: Number(parts.find((part) => part.type === 'month')?.value || new Date().getMonth() + 1),
+  };
+}

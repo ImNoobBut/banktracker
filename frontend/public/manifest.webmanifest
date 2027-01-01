@@ -1,0 +1,17 @@
+{
+  "name": "ZY & ICY Joint Savings",
+  "short_name": "ZY & ICY",
+  "description": "Private joint savings records for Zy and Icy.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071321",
+  "theme_color": "#071321",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

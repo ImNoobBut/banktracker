@@ -21,7 +21,48 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+function normalizeDatabaseUrl(raw: string): string {
+  let url = raw.replace(/^\uFEFF/, '').trim();
+  if ((url.startsWith('"') && url.endsWith('"')) || (url.startsWith("'") && url.endsWith("'"))) {
+    url = url.slice(1, -1).trim();
+  }
+  if (url.toLowerCase().startsWith('jdbc:')) url = url.slice(5);
+  if (url.toLowerCase().startsWith('mysql2://')) url = `mysql://${url.slice('mysql2://'.length)}`;
+  if (url.toLowerCase().startsWith('mariadb://')) url = `mysql://${url.slice('mariadb://'.length)}`;
+  if (!url.toLowerCase().startsWith('mysql://')) return url;
+  try {
+    const parsed = new URL(url);
+    const queryUser = parsed.searchParams.get('user');
+    const queryPassword = parsed.searchParams.get('password');
+    if (!parsed.username && queryUser) {
+      parsed.username = queryUser;
+      parsed.searchParams.delete('user');
+    }
+    if (!parsed.password && queryPassword) {
+      parsed.password = queryPassword;
+      parsed.searchParams.delete('password');
+    }
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+function withMysqlPoolParams(url: string): string {
+  if (!url.startsWith('mysql://')) return url;
+  const extras: string[] = [];
+  if (!/[?&]connection_limit=/.test(url)) extras.push('connection_limit=3');
+  if (!/[?&]pool_timeout=/.test(url)) extras.push('pool_timeout=20');
+  if (!/[?&]connect_timeout=/.test(url)) extras.push('connect_timeout=15');
+  if (extras.length === 0) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}${extras.join('&')}`;
+}
+
 const portFromHost = process.env.SERVER_PORT || process.env.PORT || '4000';
+const databaseUrl = withMysqlPoolParams(
+  normalizeDatabaseUrl(required('DATABASE_URL', 'mysql://root:root@127.0.0.1:3306/zyicy_savings')),
+);
+process.env.DATABASE_URL = databaseUrl;
 
 export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -30,7 +71,7 @@ export const config = {
   host: '0.0.0.0',
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   timezone: process.env.APP_TIMEZONE || 'Asia/Manila',
-  databaseUrl: required('DATABASE_URL', 'mysql://root:root@127.0.0.1:3306/zyicy_savings'),
+  databaseUrl,
   sessionSecret: required('SESSION_SECRET', 'dev-session-secret-change-in-production-32b'),
   csrfSecret: required('CSRF_SECRET', 'dev-csrf-secret-change-in-production-32bytes'),
   accountEncryptionKey: process.env.ACCOUNT_ENCRYPTION_KEY || 'dev-account-encryption-key-32ch',

@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { config, ROOT_DIR } from './config.js';
+import { prisma } from './prisma.js';
 import { loadSession, requireCsrf } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import authRoutes from './routes/auth.js';
@@ -35,8 +36,19 @@ export function createApp() {
   app.use(loadSession);
   app.use(requireCsrf);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'zy-icy-joint-savings' });
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({
+        ok: true,
+        service: 'zy-icy-joint-savings',
+        db: true,
+        uptimeSec: Math.round(process.uptime()),
+      });
+    } catch (error) {
+      console.error('Health check failed', error);
+      res.status(503).json({ ok: false, service: 'zy-icy-joint-savings', db: false });
+    }
   });
 
   app.use('/api/auth', authRoutes);

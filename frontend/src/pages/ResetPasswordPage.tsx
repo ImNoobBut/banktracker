@@ -16,7 +16,7 @@ export function ResetPasswordPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-navy-950 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl bg-white p-8 dark:bg-navy-900">
+      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 dark:bg-navy-900">
         <h1 className="text-2xl font-semibold">Reset password</h1>
         <label className="label mt-6">Reset token</label>
         <input className="input" value={token} onChange={(e) => setToken(e.target.value)} required />

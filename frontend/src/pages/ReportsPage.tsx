@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
-import { php } from '../utils/format';
+import { manilaNow, php } from '../utils/format';
+import { PageLoading } from '../components/PageState';
 
 export function ReportsPage() {
+  const now = manilaNow();
   const [type, setType] = useState<'monthly' | 'quarterly' | 'annual'>('monthly');
-  const [year, setYear] = useState(2027);
-  const [month, setMonth] = useState(1);
-  const [quarter, setQuarter] = useState(1);
+  const [year, setYear] = useState(now.year);
+  const [month, setMonth] = useState(now.month);
+  const [quarter, setQuarter] = useState(Math.ceil(now.month / 3));
   const [report, setReport] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = () => {
     const params = new URLSearchParams({ year: String(year), month: String(month), quarter: String(quarter) });
-    api.get(`/api/reports/${type}?${params}`).then(setReport);
+    setLoading(true);
+    api.get(`/api/reports/${type}?${params}`).then(setReport).finally(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, [type, year, month, quarter]);
@@ -23,21 +27,40 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-semibold">Financial reports</h2>
-      <div className="card flex flex-wrap gap-3">
-        <select className="input w-40" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-          <option value="monthly">Monthly</option>
-          <option value="quarterly">Quarterly</option>
-          <option value="annual">Annual</option>
-        </select>
-        <input className="input w-28" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
-        {type === 'monthly' ? <input className="input w-24" type="number" min={1} max={12} value={month} onChange={(e) => setMonth(Number(e.target.value))} /> : null}
-        {type === 'quarterly' ? <input className="input w-24" type="number" min={1} max={4} value={quarter} onChange={(e) => setQuarter(Number(e.target.value))} /> : null}
-        <button className="btn-secondary" onClick={() => download('pdf')}>PDF</button>
-        <button className="btn-secondary" onClick={() => download('xlsx')}>Excel</button>
-        <button className="btn-secondary" onClick={() => download('csv')}>CSV</button>
+      <h2 className="page-title">Financial reports</h2>
+      <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label className="label">Report type</label>
+          <select className="input" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="annual">Annual</option>
+          </select>
+        </div>
+        <div>
+          <label className="label">Year</label>
+          <input className="input" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} />
+        </div>
+        {type === 'monthly' ? (
+          <div>
+            <label className="label">Month</label>
+            <input className="input" type="number" min={1} max={12} value={month} onChange={(e) => setMonth(Number(e.target.value))} />
+          </div>
+        ) : null}
+        {type === 'quarterly' ? (
+          <div>
+            <label className="label">Quarter</label>
+            <input className="input" type="number" min={1} max={4} value={quarter} onChange={(e) => setQuarter(Number(e.target.value))} />
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+          <button className="btn-secondary" onClick={() => download('pdf')}>PDF</button>
+          <button className="btn-secondary" onClick={() => download('xlsx')}>Excel</button>
+          <button className="btn-secondary" onClick={() => download('csv')}>CSV</button>
+        </div>
       </div>
-      {report ? (
+      {loading ? <PageLoading label="Loading report..." /> : null}
+      {!loading && report ? (
         <div className="card space-y-2">
           {report.deposits ? (
             <>

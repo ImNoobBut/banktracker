@@ -51,7 +51,14 @@ npm run build
 npm start
 ```
 
-The production server listens on `SERVER_PORT`, then `PORT`, then `4000`, and binds to `0.0.0.0`.
+The production server listens on `SERVER_PORT`, then `PORT`, then `4000`, and binds to `0.0.0.0`. On hosted start, `index.js` also installs missing backend packages, applies migrations, seeds configuration, and provisions the two users if needed.
+
+To rebuild the NexCloud upload package:
+
+```bash
+npm run build
+npm run pack:nexcloud
+```
 
 ## Tests
 

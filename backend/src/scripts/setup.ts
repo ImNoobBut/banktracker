@@ -1,5 +1,6 @@
 import { provisionUsers } from '../routes/auth.js';
 import { prisma } from '../prisma.js';
+import { AppError } from '../utils/http.js';
 
 async function main() {
   const zyEmail = process.env.ZY_EMAIL;
@@ -11,15 +12,23 @@ async function main() {
   if (!zyEmail || !zyUsername || !zyPassword || !icyEmail || !icyUsername || !icyPassword) {
     throw new Error('Set ZY_* and ICY_* credentials in .env before running setup.');
   }
-  const result = await provisionUsers({
-    zyEmail,
-    zyUsername,
-    zyPassword,
-    icyEmail,
-    icyUsername,
-    icyPassword,
-  });
-  console.log('Provisioned users:', result.zy.username, result.icy.username);
+  try {
+    const result = await provisionUsers({
+      zyEmail,
+      zyUsername,
+      zyPassword,
+      icyEmail,
+      icyUsername,
+      icyPassword,
+    });
+    console.log('Provisioned users:', result.zy.username, result.icy.username);
+  } catch (error) {
+    if (error instanceof AppError && error.status === 409) {
+      console.log('Accounts have already been provisioned.');
+      return;
+    }
+    throw error;
+  }
 }
 
 main()

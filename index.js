@@ -2,6 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { bootHost } = require('./scripts/host-boot');
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -31,6 +32,12 @@ if (process.env.SERVER_PORT) {
 }
 
 process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+
+if (!fs.existsSync(path.join(__dirname, '.env')) && !process.env.DATABASE_URL) {
+  console.error('No .env file found. Create /home/container/.env with DATABASE_URL and secrets before starting.');
+}
+
+bootHost();
 
 const serverPath = path.join(__dirname, 'backend', 'dist', 'server.js');
 if (!fs.existsSync(serverPath)) {

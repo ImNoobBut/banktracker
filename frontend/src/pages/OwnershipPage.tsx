@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { php } from '../utils/format';
+import { PageLoading } from '../components/PageState';
 
 export function OwnershipPage() {
   const [data, setData] = useState<any>(null);
   useEffect(() => {
     api.get('/api/ownership').then(setData);
   }, []);
-  if (!data) return <p>Loading...</p>;
+  if (!data) return <PageLoading label="Loading ownership calculator..." />;
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl font-semibold">Contribution ownership calculator</h2>
+      <h2 className="page-title">Contribution ownership calculator</h2>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card"><p>Zy contributions</p><p className="text-2xl font-semibold">{php(data.zyContributions)}</p><p>{data.zyPercent}%</p></div>
         <div className="card"><p>Icy contributions</p><p className="text-2xl font-semibold">{php(data.icyContributions)}</p><p>{data.icyPercent}%</p></div>

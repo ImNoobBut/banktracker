@@ -16,7 +16,7 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-navy-950 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl bg-white p-8 dark:bg-navy-900">
+      <form onSubmit={onSubmit} className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 dark:bg-navy-900">
         <h1 className="text-2xl font-semibold">Forgot password</h1>
         <p className="mt-2 text-sm text-slate-500">Enter your username. If email is configured, a reset notice is sent. Otherwise use the server reset command.</p>
         <label className="label mt-6">Username or email</label>

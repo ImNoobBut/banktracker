@@ -4,22 +4,35 @@
 
 :root {
   color-scheme: light;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 html.dark {
   color-scheme: dark;
 }
 
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
 body {
   @apply bg-slate-100 text-slate-900 antialiased dark:bg-navy-950 dark:text-slate-100;
+  padding-top: var(--safe-top);
+}
+
+body.nav-locked {
+  overflow: hidden;
 }
 
 .card {
-  @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-navy-900;
+  @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-navy-900;
 }
 
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition;
 }
 
 .btn-primary {
@@ -30,10 +43,26 @@ body {
   @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-100;
 }
 
+.btn-block-mobile {
+  @apply w-full sm:w-auto;
+}
+
 .input {
-  @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none ring-emerald-500 focus:ring-2 dark:border-slate-700 dark:bg-navy-950;
+  @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base outline-none ring-emerald-500 focus:ring-2 dark:border-slate-700 dark:bg-navy-950;
 }
 
 .label {
   @apply mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300;
+}
+
+.page-title {
+  @apply text-2xl font-semibold;
+}
+
+.muted {
+  @apply text-sm text-slate-500 dark:text-slate-400;
+}
+
+.safe-bottom {
+  padding-bottom: calc(0.5rem + var(--safe-bottom));
 }
