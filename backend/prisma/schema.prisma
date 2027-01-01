@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PartyRole {
+  PARTY_A
+  PARTY_B
+}
+
+enum DepositMethod {
+  BANK_TRANSFER
+  CASH_DEPOSIT
+  OTHER
+}
+
+enum DepositStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  REVERSED
+}
+
+enum WithdrawalKind {
+  NORMAL
+  EMERGENCY
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum GoalCategory {
+  REUNION_TRAVEL
+  RELOCATION_SETTLEMENT
+  WEDDING_FAMILY
+  HOUSEHOLD_EMERGENCY
+  EMERGENCY_USE
+  OTHER
+}
+
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  ARCHIVED
+}
+
+enum LedgerEntryType {
+  OPENING_BALANCE
+  DEPOSIT
+  WITHDRAWAL
+  INTEREST
+  FEE
+  CREDIT
+  DEBIT
+  REVERSAL
+  ADJUSTMENT
+}
+
+enum AdjustmentType {
+  INTEREST
+  FEE
+  CREDIT
+  DEBIT
+  OPENING_BALANCE
+  OTHER
+}
+
+enum ReconciliationStatus {
+  MATCHED
+  DIFFERENCE_FOUND
+  PENDING_REVIEW
+}
+
+enum ApprovalRequestType {
+  CONTRIBUTION_TARGET
+  GOAL_CREATE
+  GOAL_UPDATE
+  GOAL_ARCHIVE
+  SETTINGS
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  DEPOSIT_RECORDED
+  DEPOSIT_AWAITING_VERIFICATION
+  DEPOSIT_VERIFIED
+  DEPOSIT_DISPUTED
+  WITHDRAWAL_REQUESTED
+  WITHDRAWAL_APPROVED
+  WITHDRAWAL_REJECTED
+  WITHDRAWAL_COMPLETED
+  CONTRIBUTION_DEADLINE_APPROACHING
+  CONTRIBUTION_OVERDUE
+  QUARTERLY_REVIEW_DUE
+  RECONCILIATION_PENDING
+  APPROVAL_REQUESTED
+  APPROVAL_DECIDED
+  EMERGENCY_WITHDRAWAL
+  PASSWORD_CHANGED
+  GENERIC
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  username           String    @unique
+  displayName        String
+  legalName          String
+  passwordHash       String
+  role               PartyRole @unique
+  isActive           Boolean   @default(true)
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  themePreference    String    @default("light")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  memberships            AccountMembership[]
+  sessions               Session[]
+  passwordResetTokens    PasswordResetToken[]
+  loginActivities        LoginActivity[]
+  depositsCreated        Deposit[]              @relation("DepositCreatedBy")
+  depositsAsDepositor    Deposit[]              @relation("DepositDepositor")
+  depositsReviewed       Deposit[]              @relation("DepositReviewedBy")
+  withdrawalsRequested   Withdrawal[]           @relation("WithdrawalRequestedBy")
+  withdrawalsCompleted   Withdrawal[]           @relation("WithdrawalCompletedBy")
+  withdrawalApprovals    WithdrawalApproval[]
+  receiptsUploaded       Receipt[]
+  ledgerEntries          AccountLedgerEntry[]
+  adjustments            AccountAdjustment[]
+  goalsCreated           SavingsGoal[]          @relation("GoalCreatedBy")
+  allocations            GoalAllocation[]
+  reconciliations        BankReconciliation[]   @relation("ReconciliationCreatedBy")
+  reconciliationsReviewed BankReconciliation[]  @relation("ReconciliationReviewedBy")
+  quarterlyReviews       QuarterlyReview[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  approvalRequests       ApprovalRequest[]      @relation("ApprovalRequestedBy")
+  approvalDecisions      ApprovalRequest[]      @relation("ApprovalDecidedBy")
+
+  @@index([email])
+  @@index([username])
+}
+
+model Session {
+  id         String   @id
+  userId     String
+  csrfToken  String
+  expiresAt  DateTime
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model LoginActivity {
+  id         String   @id @default(cuid())
+  userId     String?
+  username   String
+  success    Boolean
+  ipAddress  String?
+  userAgent  String?
+  reason     String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model JointAccount {
+  id                      String   @id @default(cuid())
+  bankName                String
+  currency                String   @default("PHP")
+  openingDate             DateTime @db.Date
+  openingBalance          Decimal  @default(0) @db.Decimal(15, 2)
+  accountNumberEncrypted  String?
+  accountNumberLast4      String?
+  monthlyDeadlineDay      Int      @default(16)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  memberships      AccountMembership[]
+  deposits         Deposit[]
+  withdrawals      Withdrawal[]
+  ledgerEntries    AccountLedgerEntry[]
+  adjustments      AccountAdjustment[]
+  receipts         Receipt[]
+  goals            SavingsGoal[]
+  allocations      GoalAllocation[]
+  reconciliations  BankReconciliation[]
+  quarterlyReviews QuarterlyReview[]
+  settings         ApplicationSettings?
+}
+
+model AccountMembership {
+  id              String   @id @default(cuid())
+  jointAccountId  String
+  userId          String
+  monthlyTarget   Decimal  @db.Decimal(15, 2)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  jointAccount    JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jointAccountId, userId])
+  @@index([userId])
+}
+
+model Deposit {
+  id                    String        @id @default(cuid())
+  publicId              String        @unique
+  jointAccountId        String
+  depositorId           String
+  createdById           String
+  reviewedById          String?
+  transactionDate       DateTime      @db.Date
+  amount                Decimal       @db.Decimal(15, 2)
+  method                DepositMethod
+  transactionReference  String?
+  remarks               String?
+  status                DepositStatus @default(PENDING_VERIFICATION)
+  reviewNotes           String?
+  verifiedAt            DateTime?
+  reversedAt            DateTime?
+  reversalOfId          String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  jointAccount JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  depositor    User         @relation("DepositDepositor", fields: [depositorId], references: [id])
+  createdBy    User         @relation("DepositCreatedBy", fields: [createdById], references: [id])
+  reviewedBy   User?        @relation("DepositReviewedBy", fields: [reviewedById], references: [id])
+  reversalOf   Deposit?     @relation("DepositReversal", fields: [reversalOfId], references: [id])
+  reversals    Deposit[]    @relation("DepositReversal")
+  receipts     Receipt[]
+  ledgerEntries AccountLedgerEntry[]
+
+  @@index([jointAccountId, transactionDate])
+  @@index([depositorId, status])
+  @@index([status])
+  @@index([transactionReference])
+}
+
+model Withdrawal {
+  id                       String           @id @default(cuid())
+  publicId                 String           @unique
+  jointAccountId           String
+  kind                     WithdrawalKind   @default(NORMAL)
+  requestedById            String
+  completedById            String?
+  requestDate              DateTime         @db.Date
+  requestedWithdrawalDate  DateTime?        @db.Date
+  completedDate            DateTime?        @db.Date
+  amount                   Decimal          @db.Decimal(15, 2)
+  purpose                  String
+  category                 GoalCategory
+  description              String?
+  status                   WithdrawalStatus @default(PENDING)
+  emergencyCategory        String?
+  emergencyReason          String?
+  otherPartyNotifiedAt     DateTime?
+  notifiedWithin24Hours    Boolean?
+  followUpReview           String?
+  followUpReviewedAt       DateTime?
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+
+  jointAccount  JointAccount         @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  requestedBy   User                 @relation("WithdrawalRequestedBy", fields: [requestedById], references: [id])
+  completedBy   User?                @relation("WithdrawalCompletedBy", fields: [completedById], references: [id])
+  approvals     WithdrawalApproval[]
+  receipts      Receipt[]
+  ledgerEntries AccountLedgerEntry[]
+
+  @@index([jointAccountId, status])
+  @@index([requestedById])
+  @@index([kind, status])
+}
+
+model WithdrawalApproval {
+  id            String   @id @default(cuid())
+  withdrawalId  String
+  decidedById   String
+  approved      Boolean
+  notes         String?
+  decidedAt     DateTime @default(now())
+  withdrawal    Withdrawal @relation(fields: [withdrawalId], references: [id], onDelete: Cascade)
+  decidedBy     User       @relation(fields: [decidedById], references: [id])
+
+  @@unique([withdrawalId, decidedById])
+  @@index([withdrawalId])
+}
+
+model AccountLedgerEntry {
+  id              String          @id @default(cuid())
+  jointAccountId  String
+  entryType       LedgerEntryType
+  amount          Decimal         @db.Decimal(15, 2)
+  signedAmount    Decimal         @db.Decimal(15, 2)
+  occurredOn      DateTime        @db.Date
+  description     String
+  depositId       String?
+  withdrawalId    String?
+  adjustmentId    String?
+  createdById     String
+  createdAt       DateTime        @default(now())
+
+  jointAccount JointAccount      @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  deposit      Deposit?          @relation(fields: [depositId], references: [id])
+  withdrawal   Withdrawal?       @relation(fields: [withdrawalId], references: [id])
+  adjustment   AccountAdjustment? @relation(fields: [adjustmentId], references: [id])
+  createdBy    User              @relation(fields: [createdById], references: [id])
+
+  @@index([jointAccountId, occurredOn])
+  @@index([entryType])
+}
+
+model AccountAdjustment {
+  id              String         @id @default(cuid())
+  jointAccountId  String
+  type            AdjustmentType
+  amount          Decimal        @db.Decimal(15, 2)
+  occurredOn      DateTime       @db.Date
+  description     String
+  createdById     String
+  createdAt       DateTime       @default(now())
+  jointAccount    JointAccount   @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  createdBy       User           @relation(fields: [createdById], references: [id])
+  ledgerEntries   AccountLedgerEntry[]
+
+  @@index([jointAccountId, occurredOn])
+}
+
+model Receipt {
+  id              String   @id @default(cuid())
+  jointAccountId  String
+  uploadedById    String
+  depositId       String?
+  withdrawalId    String?
+  reconciliationId String?
+  originalName    String
+  storedName      String   @unique
+  mimeType        String
+  sizeBytes       Int
+  createdAt       DateTime @default(now())
+
+  jointAccount    JointAccount        @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  uploadedBy      User                @relation(fields: [uploadedById], references: [id])
+  deposit         Deposit?            @relation(fields: [depositId], references: [id])
+  withdrawal      Withdrawal?         @relation(fields: [withdrawalId], references: [id])
+  reconciliation  BankReconciliation? @relation(fields: [reconciliationId], references: [id])
+
+  @@index([depositId])
+  @@index([withdrawalId])
+}
+
+model SavingsGoal {
+  id              String       @id @default(cuid())
+  jointAccountId  String
+  createdById     String
+  name            String
+  description     String?
+  category        GoalCategory
+  targetAmount    Decimal      @db.Decimal(15, 2)
+  targetDate      DateTime?    @db.Date
+  status          GoalStatus   @default(ACTIVE)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  jointAccount JointAccount     @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  createdBy    User             @relation("GoalCreatedBy", fields: [createdById], references: [id])
+  allocations  GoalAllocation[]
+
+  @@index([jointAccountId, status])
+}
+
+model GoalAllocation {
+  id              String   @id @default(cuid())
+  jointAccountId  String
+  goalId          String
+  createdById     String
+  amount          Decimal  @db.Decimal(15, 2)
+  notes           String?
+  allocatedOn     DateTime @db.Date
+  createdAt       DateTime @default(now())
+
+  jointAccount JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  goal         SavingsGoal  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation(fields: [createdById], references: [id])
+
+  @@index([goalId])
+}
+
+model BankReconciliation {
+  id                       String                @id @default(cuid())
+  jointAccountId           String
+  createdById              String
+  reviewedById             String?
+  statementDate            DateTime              @db.Date
+  statementBalance         Decimal               @db.Decimal(15, 2)
+  estimatedBalance         Decimal               @db.Decimal(15, 2)
+  difference               Decimal               @db.Decimal(15, 2)
+  status                   ReconciliationStatus  @default(PENDING_REVIEW)
+  notes                    String?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  jointAccount JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("ReconciliationCreatedBy", fields: [createdById], references: [id])
+  reviewedBy   User?        @relation("ReconciliationReviewedBy", fields: [reviewedById], references: [id])
+  receipts     Receipt[]
+
+  @@index([jointAccountId, statementDate])
+}
+
+model QuarterlyReview {
+  id              String   @id @default(cuid())
+  jointAccountId  String
+  year            Int
+  quarter         Int
+  notes           String
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  jointAccount JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation(fields: [createdById], references: [id])
+
+  @@unique([jointAccountId, year, quarter])
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  userId     String
+  type       NotificationType
+  title      String
+  body       String
+  linkPath   String?
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entityType  String
+  entityId    String?
+  previousValue Json?
+  newValue      Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([userId])
+}
+
+model ApplicationSettings {
+  id                       String   @id @default(cuid())
+  jointAccountId           String   @unique
+  zyMonthlyTarget          Decimal  @db.Decimal(15, 2)
+  icyMonthlyTarget         Decimal  @db.Decimal(15, 2)
+  combinedMonthlyTarget    Decimal  @db.Decimal(15, 2)
+  monthlyDeadlineDay       Int      @default(16)
+  annualSavingsTarget      Decimal  @db.Decimal(15, 2)
+  updatedAt                DateTime @updatedAt
+  jointAccount             JointAccount @relation(fields: [jointAccountId], references: [id], onDelete: Cascade)
+}
+
+model ApprovalRequest {
+  id              String                 @id @default(cuid())
+  type            ApprovalRequestType
+  status          ApprovalRequestStatus  @default(PENDING)
+  requestedById   String
+  decidedById     String?
+  payload         Json
+  notes           String?
+  createdAt       DateTime               @default(now())
+  decidedAt       DateTime?
+  requestedBy     User                   @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])
+  decidedBy       User?                  @relation("ApprovalDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([status, createdAt])
+}

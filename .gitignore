@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build
+frontend/dist/
+backend/dist/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+backend/.env
+backend/.env.test
+frontend/.env
+
+# Uploads and backups (keep folders)
+uploads/*
+!uploads/.gitkeep
+backups/*
+!backups/.gitkeep
+
+# Logs and OS
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Test / coverage
+coverage/
+backend/coverage/
+
+# Prisma
+backend/prisma/*.db
+backend/prisma/*.db-journal
