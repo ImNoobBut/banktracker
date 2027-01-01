@@ -20,11 +20,13 @@ body,
 
 body {
   @apply bg-slate-100 text-slate-900 antialiased dark:bg-navy-950 dark:text-slate-100;
-  padding-top: var(--safe-top);
 }
 
 body.nav-locked {
   overflow: hidden;
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 
 .card {
@@ -32,7 +34,7 @@ body.nav-locked {
 }
 
 .btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .btn-primary {
@@ -40,11 +42,15 @@ body.nav-locked {
 }
 
 .btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-100;
+  @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-100 dark:hover:bg-navy-800;
 }
 
 .btn-block-mobile {
   @apply w-full sm:w-auto;
+}
+
+.btn-icon {
+  @apply btn-secondary min-w-11 px-0;
 }
 
 .input {
@@ -63,6 +69,14 @@ body.nav-locked {
   @apply text-sm text-slate-500 dark:text-slate-400;
 }
 
+.link {
+  @apply text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300;
+}
+
 .safe-bottom {
   padding-bottom: calc(0.5rem + var(--safe-bottom));
+}
+
+.safe-top {
+  padding-top: var(--safe-top);
 }

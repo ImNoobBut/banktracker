@@ -1,23 +1,38 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { manilaNow } from '../utils/format';
-import { EmptyState, PageLoading } from '../components/PageState';
+import { EmptyState, PageError, PageLoading } from '../components/PageState';
 
 export function ReviewsPage() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const load = () => api.get<{ items: any[] }>('/api/reviews').then((data) => setItems(data.items)).finally(() => setLoading(false));
-  useEffect(() => { load(); }, []);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const load = () => {
+    setError('');
+    return api.get<{ items: any[] }>('/api/reviews').then((data) => setItems(data.items)).catch((err) => setError(err.message)).finally(() => setLoading(false));
+  };
+  useEffect(() => { void load(); }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    await api.post('/api/reviews', {
-      year: Number(form.get('year')),
-      quarter: Number(form.get('quarter')),
-      notes: String(form.get('notes')),
-    });
-    await load();
+    setSaving(true);
+    setError('');
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      await api.post('/api/reviews', {
+        year: Number(data.get('year')),
+        quarter: Number(data.get('quarter')),
+        notes: String(data.get('notes')),
+      });
+      form.reset();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save review');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -25,12 +40,12 @@ export function ReviewsPage() {
       <h2 className="page-title">Quarterly reviews</h2>
       <form onSubmit={submit} className="card grid gap-3 md:grid-cols-2">
         <div>
-          <label className="label">Year</label>
-          <input className="input" type="number" name="year" defaultValue={manilaNow().year} />
+          <label className="label" htmlFor="review-year">Year</label>
+          <input id="review-year" className="input" type="number" name="year" defaultValue={manilaNow().year} />
         </div>
         <div>
-          <label className="label">Quarter</label>
-          <select className="input" name="quarter">
+          <label className="label" htmlFor="review-quarter">Quarter</label>
+          <select id="review-quarter" className="input" name="quarter">
             <option value="1">Q1 January–March</option>
             <option value="2">Q2 April–June</option>
             <option value="3">Q3 July–September</option>
@@ -38,13 +53,14 @@ export function ReviewsPage() {
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="label">Review notes</label>
-          <textarea className="input" name="notes" required />
+          <label className="label" htmlFor="review-notes">Review notes</label>
+          <textarea id="review-notes" className="input" name="notes" required />
         </div>
-        <button className="btn-primary btn-block-mobile">Save review</button>
+        <button className="btn-primary btn-block-mobile" disabled={saving}>{saving ? 'Saving...' : 'Save review'}</button>
       </form>
+      {error ? <PageError message={error} onRetry={load} /> : null}
       {loading ? <PageLoading label="Loading reviews..." /> : null}
-      {!loading && items.length === 0 ? <EmptyState title="No quarterly reviews recorded yet." /> : null}
+      {!loading && !error && items.length === 0 ? <EmptyState title="No quarterly reviews recorded yet." /> : null}
       {items.map((item) => (
         <div key={item.id} className="card">
           <p className="font-semibold">Q{item.quarter} {item.year}</p>

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../services/api';
-import { php, shortDate } from '../utils/format';
+import { labelize, php, shortDate } from '../utils/format';
 import { StatusBadge } from '../components/StatusBadge';
 import { DesktopTable, MobileRecordList, RecordCard } from '../components/RecordList';
 import { EmptyState, PageError, PageLoading } from '../components/PageState';
+import { useTheme } from '../context/ThemeContext';
+
+const ContributionChart = lazy(() => import('../components/ContributionChart').then((mod) => ({ default: mod.ContributionChart })));
 
 type Dashboard = {
   totals: { combined: string; zy: string; icy: string };
@@ -27,15 +29,25 @@ type Dashboard = {
   };
 };
 
+function transactionPath(row: Dashboard['recentTransactions'][number]) {
+  return row.type === 'DEPOSIT' ? `/deposits/${row.id}` : `/withdrawals/${row.id}`;
+}
+
 export function DashboardPage() {
+  const { theme } = useTheme();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setError('');
     api.get<Dashboard>('/api/dashboard').then(setData).catch((err) => setError(err.message));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
-  if (error) return <PageError message={error} />;
+  if (error) return <PageError message={error} onRetry={load} />;
   if (!data) return <PageLoading label="Loading dashboard..." />;
 
   const cards = [
@@ -59,7 +71,7 @@ export function DashboardPage() {
         {cards.map(([label, value]) => (
           <div key={label} className="card">
             <p className="muted">{label}</p>
-            <p className="mt-2 text-2xl font-semibold">{value}</p>
+            <p className="mt-2 text-xl font-semibold sm:text-2xl">{value}</p>
           </div>
         ))}
       </div>
@@ -69,15 +81,9 @@ export function DashboardPage() {
           <p className="mt-2 text-sm">Zy {data.contributionComparison.zyPercent}% · Icy {data.contributionComparison.icyPercent}%</p>
           <p className="muted">Difference: {php(data.contributionComparison.difference)}</p>
           <div className="mt-4 h-56">
-            <ResponsiveContainer>
-              <BarChart data={[{ name: 'Zy', amount: Number(data.totals.zy) }, { name: 'Icy', amount: Number(data.totals.icy) }]}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="amount" fill="#0f766e" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<p className="muted">Loading chart...</p>}>
+              <ContributionChart zy={Number(data.totals.zy)} icy={Number(data.totals.icy)} dark={theme === 'dark'} />
+            </Suspense>
           </div>
         </div>
         <div className="card">
@@ -88,23 +94,23 @@ export function DashboardPage() {
           </div>
           <p className="muted mt-2">{data.savingsProgress.annualPercent}% of the annual contribution target</p>
           <h3 className="mt-6 font-semibold">Upcoming reminders</h3>
-          <ul className="mt-2 space-y-2 text-sm">
+          <ul className="mt-2 space-y-1 text-sm">
             <li>
-              <Link className="text-emerald-700" to="/contributions">Deposit deadline in {data.reminders.daysUntilDeadline} day(s)</Link>
+              <Link className="link flex min-h-11 items-center" to="/contributions">Deposit deadline in {data.reminders.daysUntilDeadline} day(s)</Link>
             </li>
             <li>
-              <Link className="text-emerald-700" to="/contributions">
+              <Link className="link flex min-h-11 items-center" to="/contributions">
                 Missing contributions: {data.reminders.missingContributions.map((item) => `${item.displayName} ${php(item.remaining)}`).join(', ') || 'None'}
               </Link>
             </li>
             <li>
-              <Link className="text-emerald-700" to="/deposits">Pending deposit verifications: {data.reminders.pendingDepositVerifications}</Link>
+              <Link className="link flex min-h-11 items-center" to="/deposits">Pending deposit verifications: {data.reminders.pendingDepositVerifications}</Link>
             </li>
             <li>
-              <Link className="text-emerald-700" to="/withdrawals">Pending withdrawal approvals: {data.reminders.pendingWithdrawalApprovals}</Link>
+              <Link className="link flex min-h-11 items-center" to="/withdrawals">Pending withdrawal approvals: {data.reminders.pendingWithdrawalApprovals}</Link>
             </li>
             <li>
-              <Link className="text-emerald-700" to="/reviews">
+              <Link className="link flex min-h-11 items-center" to="/reviews">
                 Quarterly review Q{data.reminders.currentQuarter}: {data.reminders.quarterlyReviewDue ? 'Due' : 'Recorded'}
               </Link>
             </li>
@@ -121,18 +127,19 @@ export function DashboardPage() {
               {data.recentTransactions.map((row) => (
                 <RecordCard
                   key={`${row.type}-${row.id}`}
+                  to={transactionPath(row)}
                   title={row.publicId}
                   subtitle={`${shortDate(row.date)} · ${row.person}`}
                   amount={php(row.amount)}
                   status={<StatusBadge value={row.status} />}
-                  meta={row.type}
+                  meta={labelize(row.type)}
                 />
               ))}
             </MobileRecordList>
             <DesktopTable>
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="text-left text-slate-500">
+                  <tr className="text-left text-slate-500 dark:text-slate-400">
                     <th className="py-2">Date</th>
                     <th>Type</th>
                     <th>Person</th>
@@ -144,7 +151,9 @@ export function DashboardPage() {
                   {data.recentTransactions.map((row) => (
                     <tr key={`${row.type}-${row.id}`} className="border-t border-slate-100 dark:border-slate-800">
                       <td className="py-2">{shortDate(row.date)}</td>
-                      <td>{row.type}</td>
+                      <td>
+                        <Link className="link" to={transactionPath(row)}>{labelize(row.type)}</Link>
+                      </td>
                       <td>{row.person}</td>
                       <td>{php(row.amount)}</td>
                       <td><StatusBadge value={row.status} /></td>

@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 export function DesktopTable({ children }: { children: ReactNode }) {
-  return <div className="card hidden overflow-x-auto md:block">{children}</div>;
+  return <div className="card hidden overflow-x-auto lg:block">{children}</div>;
 }
 
 export function MobileRecordList({ children }: { children: ReactNode }) {
-  return <div className="space-y-3 md:hidden">{children}</div>;
+  return <div className="space-y-3 lg:hidden">{children}</div>;
 }
 
 export function RecordCard({

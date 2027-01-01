@@ -33,12 +33,14 @@ export function contributionStatus(actual: string, target: string, overdue: bool
 }
 
 export async function verifiedContributionTotals() {
-  const deposits = await prisma.deposit.groupBy({
-    by: ['depositorId'],
-    where: { status: 'VERIFIED' },
-    _sum: { amount: true },
-  });
-  const users = await prisma.user.findMany({ where: { isActive: true } });
+  const [deposits, users] = await Promise.all([
+    prisma.deposit.groupBy({
+      by: ['depositorId'],
+      where: { status: 'VERIFIED' },
+      _sum: { amount: true },
+    }),
+    prisma.user.findMany({ where: { isActive: true } }),
+  ]);
   const byUser = new Map(deposits.map((row) => [row.depositorId, moneyString(row._sum.amount ?? 0)]));
   const zy = users.find((user) => user.role === 'PARTY_A');
   const icy = users.find((user) => user.role === 'PARTY_B');
@@ -54,10 +56,12 @@ export async function verifiedContributionTotals() {
 }
 
 export async function estimatedBalance() {
-  const account = await getJointAccount();
-  const ledger = await prisma.accountLedgerEntry.aggregate({
-    _sum: { signedAmount: true },
-  });
+  const [account, ledger] = await Promise.all([
+    getJointAccount(),
+    prisma.accountLedgerEntry.aggregate({
+      _sum: { signedAmount: true },
+    }),
+  ]);
   return moneyString(addMoney(account.openingBalance, ledger._sum.signedAmount ?? 0));
 }
 
@@ -76,9 +80,7 @@ export async function completedWithdrawalsTotal() {
   return moneyString(result._sum.amount ?? 0);
 }
 
-export async function ownershipSnapshot() {
-  const totals = await verifiedContributionTotals();
-  const remaining = await estimatedBalance();
+function ownershipFrom(totals: Awaited<ReturnType<typeof verifiedContributionTotals>>, remaining: string) {
   const zyPercent = percentOf(totals.zyTotal, totals.combined);
   const icyPercent = percentOf(totals.icyTotal, totals.combined);
   return {
@@ -95,23 +97,23 @@ export async function ownershipSnapshot() {
   };
 }
 
-export async function monthlyContribution(year: number, month: number) {
-  const account = await getJointAccount();
-  const settings = account.settings!;
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 0));
-  const overdue = isAfterDeadline(year, month, settings.monthlyDeadlineDay);
-  const users = await prisma.user.findMany({ where: { isActive: true } });
-  const deposits = await prisma.deposit.groupBy({
-    by: ['depositorId'],
-    where: {
-      status: 'VERIFIED',
-      transactionDate: { gte: start, lte: end },
-    },
-    _sum: { amount: true },
-  });
-  const sums = new Map(deposits.map((row) => [row.depositorId, moneyString(row._sum.amount ?? 0)]));
+export async function ownershipSnapshot() {
+  const [totals, remaining] = await Promise.all([verifiedContributionTotals(), estimatedBalance()]);
+  return ownershipFrom(totals, remaining);
+}
 
+type ContributionUser = { id: string; displayName: string; role: string };
+type JointAccount = Awaited<ReturnType<typeof getJointAccount>>;
+
+function buildMonthlyContribution(
+  year: number,
+  month: number,
+  account: JointAccount,
+  users: ContributionUser[],
+  sums: Map<string, string>,
+) {
+  const settings = account.settings!;
+  const overdue = isAfterDeadline(year, month, settings.monthlyDeadlineDay);
   const parties = users.map((user) => {
     const membership = account.memberships.find((item) => item.userId === user.id);
     const target = moneyString(
@@ -148,51 +150,119 @@ export async function monthlyContribution(year: number, month: number) {
   };
 }
 
+export async function monthlyContribution(year: number, month: number) {
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 0));
+  const [account, users, deposits] = await Promise.all([
+    getJointAccount(),
+    prisma.user.findMany({ where: { isActive: true } }),
+    prisma.deposit.groupBy({
+      by: ['depositorId'],
+      where: {
+        status: 'VERIFIED',
+        transactionDate: { gte: start, lte: end },
+      },
+      _sum: { amount: true },
+    }),
+  ]);
+  const sums = new Map(deposits.map((row) => [row.depositorId, moneyString(row._sum.amount ?? 0)]));
+  return buildMonthlyContribution(year, month, account, users, sums);
+}
+
 export async function contributionCalendar(year: number) {
-  const months = [];
-  for (let month = 1; month <= 12; month += 1) {
-    months.push(await monthlyContribution(year, month));
+  const start = new Date(Date.UTC(year, 0, 1));
+  const end = new Date(Date.UTC(year, 11, 31));
+  const [account, users, deposits] = await Promise.all([
+    getJointAccount(),
+    prisma.user.findMany({ where: { isActive: true } }),
+    prisma.deposit.findMany({
+      where: {
+        status: 'VERIFIED',
+        transactionDate: { gte: start, lte: end },
+      },
+      select: { depositorId: true, transactionDate: true, amount: true },
+    }),
+  ]);
+
+  const monthlySums = Array.from({ length: 12 }, () => new Map<string, ReturnType<typeof toDecimal>>());
+  for (const deposit of deposits) {
+    const monthIndex = deposit.transactionDate.getUTCMonth();
+    const current = monthlySums[monthIndex].get(deposit.depositorId) ?? toDecimal(0);
+    monthlySums[monthIndex].set(deposit.depositorId, current.plus(toDecimal(deposit.amount)));
   }
-  return months;
+
+  return monthlySums.map((sums, index) => {
+    const serialized = new Map([...sums.entries()].map(([userId, amount]) => [userId, moneyString(amount)]));
+    return buildMonthlyContribution(year, index + 1, account, users, serialized);
+  });
 }
 
 export async function dashboardSummary() {
   const today = manilaDateParts();
-  const totals = await verifiedContributionTotals();
-  const estimated = await estimatedBalance();
-  const actual = await latestActualBalance();
-  const withdrawals = await completedWithdrawalsTotal();
-  const month = await monthlyContribution(today.year, today.month);
-  const ownership = await ownershipSnapshot();
-  const recentDeposits = await prisma.deposit.findMany({
-    take: 8,
-    orderBy: { createdAt: 'desc' },
-    include: { depositor: true },
-  });
-  const recentWithdrawals = await prisma.withdrawal.findMany({
-    take: 8,
-    orderBy: { createdAt: 'desc' },
-    include: { requestedBy: true },
-  });
-  const pendingDeposits = await prisma.deposit.count({ where: { status: 'PENDING_VERIFICATION' } });
-  const pendingWithdrawals = await prisma.withdrawal.count({
-    where: { kind: 'NORMAL', status: 'PENDING' },
-  });
-  const pendingReconciliation = await prisma.bankReconciliation.count({
-    where: { status: { in: ['PENDING_REVIEW', 'DIFFERENCE_FOUND'] } },
-  });
-  const account = await getJointAccount();
-  const missing = month.parties.filter((party) => toDecimal(party.actual).lt(party.target));
+  const monthStart = new Date(Date.UTC(today.year, today.month - 1, 1));
+  const monthEnd = new Date(Date.UTC(today.year, today.month, 0));
   const currentQuarter = quarterOfMonth(today.month);
-  const review = await prisma.quarterlyReview.findUnique({
-    where: {
-      jointAccountId_year_quarter: {
-        jointAccountId: account.id,
-        year: today.year,
-        quarter: currentQuarter,
+  const account = await getJointAccount();
+  const [
+    totals,
+    ledger,
+    actual,
+    withdrawals,
+    users,
+    monthDeposits,
+    recentDeposits,
+    recentWithdrawals,
+    pendingDeposits,
+    pendingWithdrawals,
+    pendingReconciliation,
+    review,
+  ] = await Promise.all([
+    verifiedContributionTotals(),
+    prisma.accountLedgerEntry.aggregate({ _sum: { signedAmount: true } }),
+    latestActualBalance(),
+    completedWithdrawalsTotal(),
+    prisma.user.findMany({ where: { isActive: true } }),
+    prisma.deposit.groupBy({
+      by: ['depositorId'],
+      where: {
+        status: 'VERIFIED',
+        transactionDate: { gte: monthStart, lte: monthEnd },
       },
-    },
-  });
+      _sum: { amount: true },
+    }),
+    prisma.deposit.findMany({
+      take: 8,
+      orderBy: { createdAt: 'desc' },
+      include: { depositor: true },
+    }),
+    prisma.withdrawal.findMany({
+      take: 8,
+      orderBy: { createdAt: 'desc' },
+      include: { requestedBy: true },
+    }),
+    prisma.deposit.count({ where: { status: 'PENDING_VERIFICATION' } }),
+    prisma.withdrawal.count({
+      where: { kind: 'NORMAL', status: 'PENDING' },
+    }),
+    prisma.bankReconciliation.count({
+      where: { status: { in: ['PENDING_REVIEW', 'DIFFERENCE_FOUND'] } },
+    }),
+    prisma.quarterlyReview.findUnique({
+      where: {
+        jointAccountId_year_quarter: {
+          jointAccountId: account.id,
+          year: today.year,
+          quarter: currentQuarter,
+        },
+      },
+    }),
+  ]);
+
+  const estimated = moneyString(addMoney(account.openingBalance, ledger._sum.signedAmount ?? 0));
+  const monthSums = new Map(monthDeposits.map((row) => [row.depositorId, moneyString(row._sum.amount ?? 0)]));
+  const month = buildMonthlyContribution(today.year, today.month, account, users, monthSums);
+  const ownership = ownershipFrom(totals, estimated);
+  const missing = month.parties.filter((party) => toDecimal(party.actual).lt(party.target));
 
   const recent = [
     ...recentDeposits.map((deposit) => ({

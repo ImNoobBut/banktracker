@@ -44,3 +44,4 @@ backend/prisma/*.db-journal
 
 # Upload packages
 *.zip
+.host-provisioned

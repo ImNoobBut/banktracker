@@ -5,7 +5,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Outfit', 'ui-sans-serif', 'system-ui'],
+        sans: ['ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
       },
       colors: {
         navy: {

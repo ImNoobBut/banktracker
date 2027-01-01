@@ -1,16 +1,30 @@
 import { prisma } from '../prisma.js';
 import { AppError } from '../utils/http.js';
 
-export async function getJointAccount() {
-  const account = await prisma.jointAccount.findFirst({
+type JointAccountRecord = NonNullable<Awaited<ReturnType<typeof loadJointAccount>>>;
+
+let cachedAccount: JointAccountRecord | null = null;
+
+async function loadJointAccount() {
+  return prisma.jointAccount.findFirst({
     include: {
       settings: true,
       memberships: { include: { user: true } },
     },
   });
+}
+
+export function invalidateJointAccount() {
+  cachedAccount = null;
+}
+
+export async function getJointAccount() {
+  if (cachedAccount?.settings) return cachedAccount;
+  const account = await loadJointAccount();
   if (!account || !account.settings) {
     throw new AppError(503, 'Joint account has not been initialized. Run setup first.');
   }
+  cachedAccount = account;
   return account;
 }
 

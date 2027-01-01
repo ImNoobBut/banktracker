@@ -53,11 +53,41 @@ function prismaCli() {
   return path.join(BACKEND_DIR, 'node_modules', 'prisma', 'build', 'index.js');
 }
 
+function prismaClient() {
+  return path.join(BACKEND_DIR, 'node_modules', '.prisma', 'client', 'index.js');
+}
+
+function packageStamp() {
+  return path.join(BACKEND_DIR, 'node_modules', '.zyicy-packages');
+}
+
+function backendPackagesCurrent() {
+  const expressPkg = path.join(BACKEND_DIR, 'node_modules', 'express', 'package.json');
+  const stamp = packageStamp();
+  if (!fs.existsSync(expressPkg) || !fs.existsSync(prismaCli()) || !fs.existsSync(stamp)) return false;
+  const stampTime = fs.statSync(stamp).mtimeMs;
+  const pkgTime = fs.statSync(path.join(BACKEND_DIR, 'package.json')).mtimeMs;
+  const lockPath = path.join(BACKEND_DIR, 'package-lock.json');
+  const lockTime = fs.existsSync(lockPath) ? fs.statSync(lockPath).mtimeMs : 0;
+  return stampTime >= pkgTime && stampTime >= lockTime;
+}
+
+function prismaClientFresh() {
+  const client = prismaClient();
+  const schema = path.join(BACKEND_DIR, 'prisma', 'schema.prisma');
+  if (!fs.existsSync(client) || !fs.existsSync(schema)) return false;
+  return fs.statSync(client).mtimeMs >= fs.statSync(schema).mtimeMs;
+}
+
 function generatePrisma() {
   const cli = prismaCli();
   if (!fs.existsSync(cli)) {
     console.error('Prisma CLI is missing after backend install.');
     process.exit(1);
+  }
+  if (prismaClientFresh()) {
+    console.log('Prisma client is already generated.');
+    return;
   }
   console.log('Generating Prisma client...');
   run(process.execPath, [cli, 'generate'], BACKEND_DIR, false);
@@ -85,7 +115,12 @@ function main() {
   }
 
   const productionInstall = hosted();
-  npmInstall('backend', productionInstall);
+  if (backendPackagesCurrent()) {
+    console.log('Backend packages are already installed.');
+  } else {
+    npmInstall('backend', productionInstall);
+    fs.writeFileSync(packageStamp(), `${new Date().toISOString()}\n`);
+  }
 
   const frontendDist = path.join(FRONTEND_DIR, 'dist', 'index.html');
   if (!productionInstall && fs.existsSync(path.join(FRONTEND_DIR, 'package.json'))) {

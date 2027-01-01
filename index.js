@@ -2,6 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { spawnSync } = require('child_process');
 const { bootHost } = require('./scripts/host-boot');
 
 function loadEnvFile(filePath) {
@@ -32,6 +33,19 @@ if (process.env.SERVER_PORT) {
 }
 
 process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+
+if (process.env.SERVER_PORT && process.env.ZYICY_HEAP_CAPPED !== '1') {
+  process.env.ZYICY_HEAP_CAPPED = '1';
+  const current = process.env.NODE_OPTIONS || '';
+  if (!/--max-old-space-size=\d+/.test(current)) {
+    process.env.NODE_OPTIONS = `${current} --max-old-space-size=140`.trim();
+  }
+  const relaunch = spawnSync(process.execPath, process.argv.slice(1), {
+    stdio: 'inherit',
+    env: process.env,
+  });
+  process.exit(relaunch.status || 0);
+}
 
 if (!fs.existsSync(path.join(__dirname, '.env')) && !process.env.DATABASE_URL) {
   console.error('No .env file found. Create /home/container/.env with DATABASE_URL and secrets before starting.');

@@ -71,6 +71,7 @@ router.get('/', async (req, res, next) => {
         receipts: true,
       },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
     res.json({ items: items.map(serialize) });
   } catch (error) {

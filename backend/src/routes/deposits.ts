@@ -24,10 +24,13 @@ const createSchema = z.object({
   remarks: z.string().max(500).optional().or(z.literal('')),
 });
 
-function serialize(deposit: Awaited<ReturnType<typeof loadDeposit>>) {
+function serialize(deposit: {
+  amount: { toString(): string } | string;
+  receipts: Array<{ id: string; originalName: string; mimeType: string; sizeBytes: number }>;
+} & Record<string, unknown>) {
   return {
     ...deposit,
-    amount: moneyString(deposit.amount),
+    amount: moneyString(deposit.amount as never),
     receipts: deposit.receipts.map((receipt) => ({
       id: receipt.id,
       originalName: receipt.originalName,
@@ -88,8 +91,9 @@ router.get('/', async (req, res, next) => {
 
     const items = await prisma.deposit.findMany({
       where,
-      include: { depositor: true, createdBy: true, reviewedBy: true, receipts: true },
+      include: { depositor: true, receipts: true },
       orderBy: [{ transactionDate: 'desc' }, { createdAt: 'desc' }],
+      take: 100,
     });
     res.json({ items: items.map(serialize) });
   } catch (error) {

@@ -7,7 +7,7 @@ import { authed, requireAuth } from '../middleware/auth.js';
 import { AppError, clientIp } from '../utils/http.js';
 import { config } from '../config.js';
 import { moneyString, prismaDecimal } from '../utils/money.js';
-import { getJointAccount } from '../services/account.js';
+import { getJointAccount, invalidateJointAccount } from '../services/account.js';
 import { writeAudit } from '../services/audit.js';
 import { notifyOtherParty, notifyUsers } from '../services/notify.js';
 import { annualReport, exportReport, monthlyReport, quarterlyReport } from '../services/reports.js';
@@ -120,6 +120,16 @@ router.post('/reviews', async (req, res, next) => {
       ipAddress: clientIp(req),
     });
     res.json(saved);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/notifications/unread', async (req, res, next) => {
+  try {
+    const current = authed(req);
+    const unread = await prisma.notification.count({ where: { userId: current.user.id, readAt: null } });
+    res.json({ unread });
   } catch (error) {
     next(error);
   }
@@ -250,6 +260,7 @@ router.post('/settings/account-number', async (req, res, next) => {
         accountNumberLast4: digits.slice(-4),
       },
     });
+    invalidateJointAccount();
     await writeAudit({
       userId: current.user.id,
       action: 'ACCOUNT_NUMBER_UPDATE',
@@ -338,6 +349,7 @@ router.post('/approvals/:id/decide', async (req, res, next) => {
           },
         });
       }
+      invalidateJointAccount();
     }
 
     const updated = await prisma.approvalRequest.update({

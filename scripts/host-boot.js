@@ -7,6 +7,7 @@ const { assertMysqlDatabaseUrl } = require('./database-url');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const BACKEND_DIR = path.join(ROOT_DIR, 'backend');
+const PROVISION_MARKER = path.join(ROOT_DIR, '.host-provisioned');
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -43,11 +44,15 @@ function runNodeOrExit(scriptPath, args) {
   if (status !== 0) process.exit(status);
 }
 
-function ensureBackendReady() {
+function backendReady() {
   const expressPkg = path.join(BACKEND_DIR, 'node_modules', 'express', 'package.json');
   const prismaCli = path.join(BACKEND_DIR, 'node_modules', 'prisma', 'build', 'index.js');
   const client = path.join(BACKEND_DIR, 'node_modules', '.prisma', 'client', 'index.js');
-  if (fs.existsSync(expressPkg) && fs.existsSync(prismaCli) && fs.existsSync(client)) return;
+  return fs.existsSync(expressPkg) && fs.existsSync(prismaCli) && fs.existsSync(client);
+}
+
+function ensureBackendReady() {
+  if (backendReady()) return;
 
   console.log('Backend packages are missing. Running host install...');
   const install = spawnSync(process.execPath, [path.join(ROOT_DIR, 'scripts', 'host-install.js')], {
@@ -58,11 +63,10 @@ function ensureBackendReady() {
   if (install.status !== 0) process.exit(install.status || 1);
 }
 
-function prepareDatabase() {
+function applyMigrations() {
   assertMysqlDatabaseUrl(process.env);
 
   const prismaCli = path.join(BACKEND_DIR, 'node_modules', 'prisma', 'build', 'index.js');
-  let migrated = false;
   for (let attempt = 1; attempt <= 8; attempt += 1) {
     console.log(`Applying database migrations (attempt ${attempt}/8)...`);
     const result = spawnSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
@@ -73,10 +77,7 @@ function prepareDatabase() {
     if (result.stdout) process.stdout.write(result.stdout);
     if (result.stderr) process.stderr.write(result.stderr);
     const status = result.status || 0;
-    if (status === 0) {
-      migrated = true;
-      break;
-    }
+    if (status === 0) return;
     const output = `${result.stdout || ''}\n${result.stderr || ''}`;
     if (output.includes('P1012') || output.includes('must start with the protocol')) {
       console.error('DATABASE_URL is invalid. Fix /home/container/.env and start again.');
@@ -85,9 +86,14 @@ function prepareDatabase() {
     console.error('Database is not ready yet. Retrying in 5 seconds...');
     sleep(5000);
   }
-  if (!migrated) {
-    console.error('Could not apply migrations. Check DATABASE_URL, MySQL host, and remote access.');
-    process.exit(1);
+  console.error('Could not apply migrations. Check DATABASE_URL, MySQL host, and remote access.');
+  process.exit(1);
+}
+
+function provisionIfNeeded() {
+  if (fs.existsSync(PROVISION_MARKER)) {
+    console.log('Joint account and users are already provisioned.');
+    return;
   }
 
   const seedJs = path.join(BACKEND_DIR, 'dist', 'scripts', 'seed.js');
@@ -105,6 +111,12 @@ function prepareDatabase() {
   }
   console.log('Provisioning Zy and Icy accounts if needed...');
   runNodeOrExit(setupJs, []);
+  fs.writeFileSync(PROVISION_MARKER, `${new Date().toISOString()}\n`);
+}
+
+function prepareDatabase() {
+  applyMigrations();
+  provisionIfNeeded();
 }
 
 function bootHost() {

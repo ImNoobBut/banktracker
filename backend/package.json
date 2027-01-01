@@ -23,8 +23,8 @@
   },
   "dependencies": {
     "@prisma/client": "6.16.3",
-    "prisma": "6.16.3",
     "argon2": "^0.45.3",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "date-fns": "^4.4.0",
@@ -37,9 +37,11 @@
     "multer": "^2.5.0",
     "nodemailer": "^11.4.1",
     "pdfkit": "^0.21.0",
+    "prisma": "6.16.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

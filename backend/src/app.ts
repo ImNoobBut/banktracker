@@ -4,6 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import compression from 'compression';
 import { config, ROOT_DIR } from './config.js';
 import { prisma } from './prisma.js';
 import { loadSession, requireCsrf } from './middleware/auth.js';
@@ -18,6 +19,7 @@ import miscRoutes from './routes/misc.js';
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
+  app.use(compression());
   app.use(
     helmet({
       contentSecurityPolicy: false,
@@ -30,6 +32,30 @@ export function createApp() {
       credentials: true,
     }),
   );
+
+  const frontendDist = path.join(ROOT_DIR, 'frontend', 'dist');
+  if (fs.existsSync(frontendDist)) {
+    app.use(
+      '/assets',
+      express.static(path.join(frontendDist, 'assets'), {
+        immutable: true,
+        maxAge: '365d',
+        fallthrough: true,
+      }),
+    );
+    app.use(
+      express.static(frontendDist, {
+        index: false,
+        maxAge: 0,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-store');
+          }
+        },
+      }),
+    );
+  }
+
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
@@ -58,10 +84,9 @@ export function createApp() {
   app.use('/api', financeRoutes);
   app.use('/api', miscRoutes);
 
-  const frontendDist = path.join(ROOT_DIR, 'frontend', 'dist');
   if (fs.existsSync(frontendDist)) {
-    app.use(express.static(frontendDist));
     app.get(/^(?!\/api).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(frontendDist, 'index.html'));
     });
   }

@@ -2,16 +2,21 @@ import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { php } from '../utils/format';
 import { StatusBadge } from '../components/StatusBadge';
-import { PageLoading } from '../components/PageState';
+import { BackLink, PageError, PageLoading } from '../components/PageState';
 
 export function ContributionSummaryPage() {
   const [data, setData] = useState<any>(null);
-  useEffect(() => {
-    api.get('/api/contributions/summary').then(setData);
-  }, []);
+  const [error, setError] = useState('');
+  const load = () => {
+    setError('');
+    api.get('/api/contributions/summary').then(setData).catch((err) => setError(err.message));
+  };
+  useEffect(() => { load(); }, []);
+  if (error) return <PageError message={error} onRetry={load} />;
   if (!data) return <PageLoading label="Loading contribution summary..." />;
   return (
     <div className="space-y-4">
+      <BackLink to="/contributions" label="Back to contributions" />
       <h2 className="page-title">Contribution summary</h2>
       <div className="card">
         <p>Combined progress {php(data.current.combinedActual)} of {php(data.current.combinedTarget)}</p>

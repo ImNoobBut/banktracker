@@ -1,5 +1,3 @@
-import ExcelJS from 'exceljs';
-import PDFDocument from 'pdfkit';
 import { prisma } from '../prisma.js';
 import { getJointAccount } from './account.js';
 import {
@@ -145,6 +143,7 @@ export async function exportReport(report: Record<string, unknown>, format: 'csv
   }
 
   if (format === 'xlsx') {
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Report');
     sheet.columns = [
@@ -172,6 +171,7 @@ export async function exportReport(report: Record<string, unknown>, format: 'csv
     };
   }
 
+  const { default: PDFDocument } = await import('pdfkit');
   const doc = new PDFDocument({ margin: 50 });
   const chunks: Buffer[] = [];
   doc.on('data', (chunk) => chunks.push(chunk as Buffer));
